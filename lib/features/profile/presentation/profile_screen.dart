@@ -7,6 +7,7 @@ import '../../auth/providers/auth_provider.dart';
 import '../../../shared/enums/auth_status.dart';
 import '../../../shared/widgets/shared_widgets.dart';
 import 'edit_profile_screen.dart';
+import '../../streak/presentation/streak_widgets.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -158,6 +159,9 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
 
+                    const SizedBox(height: 24),
+
+                    const StreakIndicator(),
                     const SizedBox(height: 24),
 
                     // ── Info section label ───────────────────────────────

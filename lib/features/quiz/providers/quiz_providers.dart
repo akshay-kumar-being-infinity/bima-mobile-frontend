@@ -157,6 +157,18 @@ class QuizRuntimeController extends StateNotifier<QuizRuntimeState> {
   final QuizRepository _repository;
   final QuizSocketService _socket = QuizSocketService();
 
+  // The waiting screen fetches the quiz after the lobby has opened, when
+  // the backend has locked its eligibility configuration. Null covers
+  // resumed/deep-linked runtime sessions without a waiting-screen fetch.
+  bool? _streakEnabled;
+  bool? get streakEnabled => _streakEnabled;
+  bool _acceptedAnswer = false;
+  bool get hasAcceptedAnswer => _acceptedAnswer;
+
+  void setStreakEligibility(bool enabled) {
+    _streakEnabled = enabled;
+  }
+
   bool _disposed = false;
   Timer? _connectTimeoutTimer;
 
@@ -302,6 +314,7 @@ class QuizRuntimeController extends StateNotifier<QuizRuntimeState> {
       },
       onAnswerSubmitted: () {
         if (_disposed) return;
+        _acceptedAnswer = true;
         state = state.copyWith(submissionStatus: SubmissionStatus.submitted);
       },
       onAnswerSubmissionError: (message) {
@@ -360,6 +373,8 @@ class QuizRuntimeController extends StateNotifier<QuizRuntimeState> {
   void leaveQuiz() {
     _clearConnectTimeout();
     _socket.disconnect();
+    _streakEnabled = null;
+    _acceptedAnswer = false;
     state = const QuizRuntimeState();
   }
 

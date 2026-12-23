@@ -27,6 +27,7 @@ class MyQuizSummary {
 
   /// PUBLIC | RESTRICTED
   final String visibility;
+  final bool streakEnabled;
   final int questionCount;
 
   /// Only present when [status] == 'LIVE'. Tells us exactly which runtime
@@ -42,6 +43,7 @@ class MyQuizSummary {
     required this.scheduledStartTime,
     required this.status,
     required this.visibility,
+    this.streakEnabled = false,
     required this.questionCount,
     this.runtime,
   });
@@ -51,11 +53,11 @@ class MyQuizSummary {
       id: json['id'] as String,
       title: json['title'] as String? ?? 'Untitled Quiz',
       coverImageUrl: json['coverImageUrl'] as String?,
-      scheduledStartTime: DateTime.parse(
-        json['scheduledStartTime'] as String,
-      ).toLocal(),
+      scheduledStartTime: DateTime.parse(json['scheduledStartTime'] as String)
+          .toLocal(),
       status: json['status'] as String? ?? 'SCHEDULED',
       visibility: json['visibility'] as String? ?? 'PUBLIC',
+      streakEnabled: json['streakEnabled'] == true,
       questionCount: (json['_count']?['quizQuestions'] as int?) ?? 0,
       runtime: json['runtime'] == null
           ? null
@@ -123,6 +125,7 @@ class MyQuizDetail {
   final String? description;
   final String? coverImageUrl;
   final String visibility;
+  final bool streakEnabled;
   final DateTime scheduledStartTime;
   final int defaultTimer;
   final String status;
@@ -135,6 +138,7 @@ class MyQuizDetail {
     required this.description,
     required this.coverImageUrl,
     required this.visibility,
+    this.streakEnabled = false,
     required this.scheduledStartTime,
     required this.defaultTimer,
     required this.status,
@@ -149,9 +153,9 @@ class MyQuizDetail {
       description: json['description'] as String?,
       coverImageUrl: json['coverImageUrl'] as String?,
       visibility: json['visibility'] as String? ?? 'PUBLIC',
-      scheduledStartTime: DateTime.parse(
-        json['scheduledStartTime'] as String,
-      ).toLocal(),
+      streakEnabled: json['streakEnabled'] == true,
+      scheduledStartTime: DateTime.parse(json['scheduledStartTime'] as String)
+          .toLocal(),
       defaultTimer: (json['defaultTimer'] as num?)?.toInt() ?? 20,
       status: json['status'] as String? ?? 'SCHEDULED',
       questionCount: (json['_count']?['quizQuestions'] as int?) ?? 0,

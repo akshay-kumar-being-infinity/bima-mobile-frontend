@@ -15,6 +15,8 @@ import '../../quiz/data/quiz_models.dart';
 import '../../quiz/providers/quiz_providers.dart';
 import '../../coins/presentation/coin_amount_chip.dart';
 import '../../coins/presentation/coin_basics.dart';
+import '../../streak/presentation/streak_widgets.dart';
+import '../../streak/providers/streak_provider.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Countdown provider — ticks every second so quiz card timers update live
@@ -36,6 +38,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
+  final ScrollController _homeScrollController = ScrollController();
   Timer? _autoRefreshTimer;
   ProviderSubscription<AppTab>? _tabListener;
 
@@ -56,6 +59,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
   void _refreshNow() {
     ref.invalidate(myQuizzesProvider);
     ref.invalidate(latestHistoryResultProvider);
+    ref.read(streakProvider.notifier).refresh();
     setState(() => _visibleQuizCount = _quizzesPageSize);
   }
 
@@ -133,9 +137,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
   @override
   void dispose() {
     _autoRefreshTimer?.cancel();
+    _homeScrollController.dispose();
     _tabListener?.close();
     routeObserver.unsubscribe(this);
     super.dispose();
+  }
+
+  Future<void> _scrollToStreak() async {
+    if (!mounted || !_homeScrollController.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _homeScrollController.jumpTo(0);
+    } else if (_homeScrollController.offset > 0) {
+      await _homeScrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
   }
 
   void _goToHistoryTab(WidgetRef ref) => ref.goToTab(AppTab.history);
@@ -185,11 +203,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
               setState(() => _visibleQuizCount = _quizzesPageSize);
               await Future.wait([
                 ref.read(myQuizzesProvider.future),
+                ref.read(streakProvider.notifier).refresh(),
                 ref.read(coinBalanceControllerProvider).refresh(force: true),
               ]);
             },
             color: AppConfig.primaryColor,
             child: SingleChildScrollView(
+              controller: _homeScrollController,
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
               child: Center(
@@ -209,6 +229,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with RouteAware {
                       ),
 
                       const SizedBox(height: 28),
+
+                      StreakHomeCelebration(
+                        onDismissed: _scrollToStreak,
+                        child: const StreakIndicator(isHome: true),
+                      ),
+                      const SizedBox(height: 24),
 
                       // ── Upcoming quizzes ───────────────────────────────
                       Builder(
@@ -794,6 +820,11 @@ class _UpcomingQuizCardState extends State<_UpcomingQuizCard> {
 
               const SizedBox(height: 12),
 
+              StreakEligibilityBadge(
+                visibility: widget.quiz.visibility,
+                streakEnabled: widget.quiz.streakEnabled,
+                padding: const EdgeInsets.only(bottom: 6),
+              ),
               Text(
                 widget.quiz.title,
                 style: TextStyle(
@@ -931,9 +962,8 @@ class _LastResultCard extends StatelessWidget {
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.4,
-                        color: AppConfig.lastResultAccentColor(
-                          isDark,
-                        ).withOpacity(0.85),
+                        color: AppConfig.lastResultAccentColor(isDark)
+                            .withOpacity(0.85),
                       ),
                     ),
                     const SizedBox(height: 4),

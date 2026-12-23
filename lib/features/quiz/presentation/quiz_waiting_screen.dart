@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:dio/dio.dart';
 
 import '../data/quiz_models.dart';
+import '../../streak/presentation/streak_widgets.dart';
 import '../providers/quiz_providers.dart';
 import '../../../config/app_config.dart';
 import '../../../shared/widgets/shared_widgets.dart';
@@ -118,6 +119,9 @@ class _QuizWaitingScreenState extends ConsumerState<QuizWaitingScreen>
     if (_navigated || !mounted) return;
     _navigated = true;
     _pollTimer?.cancel();
+    ref
+        .read(quizRuntimeControllerProvider(widget.quizId).notifier)
+        .setStreakEligibility(_quiz!.streakEnabled);
     context.pushReplacement('/quiz/${widget.quizId}/lobby');
   }
 
@@ -394,6 +398,11 @@ class _QuizWaitingScreenState extends ConsumerState<QuizWaitingScreen>
             ),
           ),
           const SizedBox(height: 20),
+          StreakEligibilityBadge(
+            visibility: quiz.visibility,
+            streakEnabled: quiz.streakEnabled,
+            padding: const EdgeInsets.only(bottom: 12),
+          ),
           // Info pills row
           Wrap(
             spacing: 10,

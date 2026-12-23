@@ -10,6 +10,8 @@ import '../providers/quiz_providers.dart';
 import 'quiz_coin_reward.dart';
 import '../../auth/providers/auth_provider.dart';
 import '../../coins/providers/coin_balance_provider.dart';
+import '../../../core/navigation/app_tab.dart';
+import '../../streak/providers/streak_provider.dart';
 import '../../../config/app_config.dart';
 import '../../../shared/widgets/shared_widgets.dart';
 
@@ -55,6 +57,7 @@ class _QuizResultsScreenState extends ConsumerState<QuizResultsScreen>
   final List<_Particle> _particles = [];
 
   bool _sequenceStarted = false;
+  bool _homeReturnRequested = false;
 
   /// Set once the "Your result" card has popped in. The BI Coins card waits
   /// for this so the two don't animate on top of each other.
@@ -64,11 +67,34 @@ class _QuizResultsScreenState extends ConsumerState<QuizResultsScreen>
   /// allow `ref` once the widget is unmounted, which happens before
   /// dispose() runs.
   late final QuizRuntimeController _runtime;
+  late final StreakController? _streakController;
 
   @override
   void initState() {
     super.initState();
     _runtime = ref.read(quizRuntimeControllerProvider(widget.quizId).notifier);
+    _streakController = _runtime.streakEnabled != false
+        ? ref.read(streakProvider.notifier)
+        : null;
+
+    // Register the visit as soon as results are entered, regardless of
+    // how the route eventually closes (button, gesture or replacement).
+    final streakController = _streakController;
+    final quizId = widget.quizId;
+    final quizState = ref.read(quizRuntimeControllerProvider(quizId));
+    final phaseEndsAt = quizState.runtime?.phaseEndsAt;
+    final initialDelay =
+        quizState.phase == QuizPhase.results && phaseEndsAt != null
+        ? phaseEndsAt.difference(quizState.estimatedServerNow())
+        : Duration.zero;
+    Future.microtask(() {
+      if (streakController?.mounted == true) {
+        streakController!.checkQuizCompletion(
+          quizId,
+          initialDelay: initialDelay,
+        );
+      }
+    });
 
     for (int i = 0; i < 110; i++) {
       _particles.add(_Particle.random(i));
@@ -159,13 +185,27 @@ class _QuizResultsScreenState extends ConsumerState<QuizResultsScreen>
     );
   }
 
+  void _checkStreak(QuizPhase phase) {
+    final controller = _streakController;
+    if (controller?.mounted == true &&
+        (phase == QuizPhase.results || phase == QuizPhase.completed)) {
+      controller!.checkQuizCompletion(
+        widget.quizId,
+        expedite: phase == QuizPhase.completed,
+      );
+    }
+  }
+
   Future<void> _runSequence() async {
+    if (!mounted) return;
     _headerCtrl.forward();
     await Future.delayed(const Duration(milliseconds: 400));
 
+    if (!mounted) return;
     _thirdCtrl.forward();
     await Future.delayed(const Duration(milliseconds: 850));
 
+    if (!mounted) return;
     _secondCtrl.forward();
     await Future.delayed(const Duration(milliseconds: 850));
 
@@ -195,7 +235,19 @@ class _QuizResultsScreenState extends ConsumerState<QuizResultsScreen>
     // would reset the runtime state while this widget is still subscribed
     // to it, which tries to rebuild a widget that's being removed.
     final runtime = _runtime;
+    final streakController = _streakController;
+    final quizId = widget.quizId;
+    final showConfirmation =
+        runtime.streakEnabled == true && runtime.hasAcceptedAnswer;
+    final alreadyRequested = _homeReturnRequested;
     Future.microtask(() {
+      if (!alreadyRequested && streakController?.mounted == true) {
+        streakController!.requestHomeCelebration(
+          quizId,
+          expedite: true,
+          showConfirmation: showConfirmation,
+        );
+      }
       if (runtime.mounted) runtime.leaveQuiz();
     });
     _headerCtrl.dispose();
@@ -226,13 +278,58 @@ class _QuizResultsScreenState extends ConsumerState<QuizResultsScreen>
     ref.invalidate(myQuizzesProvider);
     ref.invalidate(latestHistoryResultProvider);
     ref.read(coinBalanceControllerProvider).refresh(force: true);
+    _prepareHomeReturn();
     context.go('/home');
+  }
+
+  void _prepareHomeReturn({bool defer = false}) {
+    if (_homeReturnRequested) return;
+    _homeReturnRequested = true;
+
+    final controller = _streakController;
+    final tab = ref.read(selectedTabProvider.notifier);
+    final quizId = widget.quizId;
+    final showConfirmation =
+        _runtime.streakEnabled == true && _runtime.hasAcceptedAnswer;
+
+    void registerReturn() {
+      if (controller?.mounted == true) {
+        controller!.requestHomeCelebration(
+          quizId,
+          expedite: true,
+          showConfirmation: showConfirmation,
+        );
+      }
+      if (tab.mounted) tab.state = AppTab.home;
+    }
+
+    // A native pop can run during Navigator's page reconciliation. Capture
+    // the providers now and update them after that frame's build completes.
+    if (defer) {
+      Future.microtask(registerReturn);
+    } else {
+      registerReturn();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    return PopScope<void>(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop && mounted) _prepareHomeReturn(defer: true);
+      },
+      child: _buildResults(context),
+    );
+  }
+
+  Widget _buildResults(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final quizState = ref.watch(quizRuntimeControllerProvider(widget.quizId));
+    ref.listen<QuizPhase>(
+      quizRuntimeControllerProvider(widget.quizId)
+          .select((state) => state.phase),
+      (_, next) => _checkStreak(next),
+    );
     final myId = ref.watch(authProvider).user?.id;
     final myName = ref.watch(authProvider).user?.fullName ?? 'You';
 
@@ -865,7 +962,10 @@ class _YourResultCard extends StatelessWidget {
               _ResultStat(
                 value: '${entry.totalScore}',
                 label: 'Total Score',
-                color: AppConfig.accentOnSurface(isDark, AppConfig.primaryColor),
+                color: AppConfig.accentOnSurface(
+                  isDark,
+                  AppConfig.primaryColor,
+                ),
                 big: false,
                 isDark: isDark,
               ),

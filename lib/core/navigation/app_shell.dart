@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../../features/coins/providers/coin_balance_provider.dart';
+import '../../features/streak/providers/streak_provider.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/history/presentation/history_screen.dart';
 import '../../features/notifications/presentation/notifications_screen.dart';
@@ -86,6 +87,7 @@ class _AppShellState extends ConsumerState<AppShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ref.read(coinBalanceControllerProvider).refresh();
+      ref.read(streakProvider.notifier).refresh();
     }
   }
 
@@ -109,6 +111,9 @@ class _AppShellState extends ConsumerState<AppShell>
       if (next != previous && _tabsShowingCoins.contains(next)) {
         ref.read(coinBalanceControllerProvider).refresh();
       }
+      if (next != previous && next == AppTab.profile) {
+        ref.read(streakProvider.notifier).refresh();
+      }
     });
 
     return Scaffold(
@@ -126,10 +131,7 @@ class _AppShellState extends ConsumerState<AppShell>
             child: MediaQuery.removePadding(
               context: context,
               removeTop: true,
-              child: IndexedStack(
-                index: selectedTab.index,
-                children: _screens,
-              ),
+              child: IndexedStack(index: selectedTab.index, children: _screens),
             ),
           ),
         ],

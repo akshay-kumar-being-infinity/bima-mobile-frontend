@@ -64,6 +64,14 @@ class CoinBalanceController {
     return request;
   }
 
+  /// A confirmed reward may arrive while an older profile request is
+  /// still in flight. Make sure a fetch starts after the reward commits.
+  Future<void> refreshAfterReward() async {
+    final inFlight = _inFlight;
+    if (inFlight != null) await inFlight;
+    await refresh(force: true);
+  }
+
   /// Applies a balance the server already returned, without a refetch.
   void setBalance(int balance) {
     _ref.read(authProvider.notifier).setCoinBalance(balance);

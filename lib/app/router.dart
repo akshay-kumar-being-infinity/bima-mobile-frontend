@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/splash/presentation/splash_screen.dart';
 import '../features/home/presentation/home_screen.dart';
+import '../features/streak/presentation/streak_screen.dart';
 import '../features/approval/presentation/waiting_approval_screen.dart';
 import '../features/auth/presentation/complete_profile_screen.dart';
 import '../features/auth/presentation/otp_verification_screen.dart';
@@ -46,6 +47,8 @@ final appRouter = GoRouter(
     ),
 
     GoRoute(path: '/home', builder: (context, state) => const AppShell()),
+
+    GoRoute(path: '/streak', builder: (context, state) => const StreakScreen()),
 
     GoRoute(
       path: '/otp',
